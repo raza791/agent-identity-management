@@ -20,8 +20,6 @@ import {
 import { api, Agent } from "@/lib/api";
 import { downloadSDK as downloadAgentSDK } from "@/lib/agent-sdk";
 import { toast } from "sonner";
-import { LoadingOverlay } from "@/components/ui/loading-overlay";
-import { useMemo } from "react";
 
 interface RegisterAgentModalProps {
   isOpen: boolean;
@@ -33,14 +31,14 @@ interface RegisterAgentModalProps {
 
 interface FormData {
   name: string;
-  displayName: string;
+  display_name: string;
   description: string;
-  agentType: "ai_agent" | "mcp_server";
+  agent_type: "ai_agent" | "mcp_server";
   version: string;
-  certificateUrl: string;
-  repositoryUrl: string;
-  documentationUrl: string;
-  talksTo: string[]; // MCP server IDs/names
+  certificate_url: string;
+  repository_url: string;
+  documentation_url: string;
+  talks_to: string[]; // MCP server IDs/names
   capabilities: string[]; // Capability strings
 }
 
@@ -80,14 +78,14 @@ export function RegisterAgentModal({
   const [loadingKeys, setLoadingKeys] = useState(false);
   const createEmptyFormData = (): FormData => ({
     name: "",
-    displayName: "",
+    display_name: "",
     description: "",
-    agentType: "ai_agent",
+    agent_type: "ai_agent",
     version: "1.0.0",
-    certificateUrl: "",
-    repositoryUrl: "",
-    documentationUrl: "",
-    talksTo: [],
+    certificate_url: "",
+    repository_url: "",
+    documentation_url: "",
+    talks_to: [],
     capabilities: [],
   });
   const [formData, setFormData] = useState<FormData>(createEmptyFormData());
@@ -122,23 +120,23 @@ export function RegisterAgentModal({
     if (isOpen && editMode && initialData) {
       const mapped: FormData = {
         name: initialData.name || "",
-        displayName: initialData.displayName || "",
+        display_name: initialData.display_name || "",
         description: initialData.description || "",
-        agentType: initialData.agentType || "ai_agent",
+        agent_type: initialData.agent_type || "ai_agent",
         version: initialData.version || "1.0.0",
-        certificateUrl: (initialData as any).certificateUrl || "",
-        repositoryUrl: (initialData as any).repositoryUrl || "",
-        documentationUrl: (initialData as any).documentationUrl || "",
-        talksTo: (initialData as any).talksTo || [],
+        certificate_url: (initialData as any).certificate_url || "",
+        repository_url: (initialData as any).repository_url || "",
+        documentation_url: (initialData as any).documentation_url || "",
+        talks_to: (initialData as any).talks_to || [],
         capabilities: (initialData as any).capabilities || [],
       };
       setFormData(mapped);
       setInitialFormData(mapped);
     } else if (isOpen && !editMode) {
       // Reset form for new agent
-      const empty = createEmptyFormData();
-      setFormData(empty);
-      setInitialFormData(empty);
+        const empty = createEmptyFormData();
+        setFormData(empty);
+        setInitialFormData(empty);
     }
   }, [isOpen, editMode, initialData]);
 
@@ -152,8 +150,8 @@ export function RegisterAgentModal({
         "Agent name must be lowercase alphanumeric with dashes/underscores";
     }
 
-    if (!formData.displayName.trim()) {
-      newErrors.displayName = "Display name is required";
+    if (!formData.display_name.trim()) {
+      newErrors.display_name = "Display name is required";
     }
 
     if (!formData.version.trim()) {
@@ -165,19 +163,19 @@ export function RegisterAgentModal({
     // Validate URLs if provided
     const urlPattern = /^https?:\/\/.+/;
     if (
-      formData.certificateUrl &&
-      !urlPattern.test(formData.certificateUrl)
+      formData.certificate_url &&
+      !urlPattern.test(formData.certificate_url)
     ) {
-      newErrors.certificateUrl = "Must be a valid HTTP(S) URL";
+      newErrors.certificate_url = "Must be a valid HTTP(S) URL";
     }
-    if (formData.repositoryUrl && !urlPattern.test(formData.repositoryUrl)) {
-      newErrors.repositoryUrl = "Must be a valid HTTP(S) URL";
+    if (formData.repository_url && !urlPattern.test(formData.repository_url)) {
+      newErrors.repository_url = "Must be a valid HTTP(S) URL";
     }
     if (
-      formData.documentationUrl &&
-      !urlPattern.test(formData.documentationUrl)
+      formData.documentation_url &&
+      !urlPattern.test(formData.documentation_url)
     ) {
-      newErrors.documentationUrl = "Must be a valid HTTP(S) URL";
+      newErrors.documentation_url = "Must be a valid HTTP(S) URL";
     }
 
     setErrors(newErrors);
@@ -186,7 +184,7 @@ export function RegisterAgentModal({
         if (newErrors.name && nameRef.current) {
           nameRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
           nameRef.current.focus();
-        } else if (newErrors.displayName && displayNameRef.current) {
+        } else if (newErrors.display_name && displayNameRef.current) {
           displayNameRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
           displayNameRef.current.focus();
         } else if (newErrors.description && descriptionRef.current) {
@@ -195,13 +193,13 @@ export function RegisterAgentModal({
         } else if (newErrors.version && versionRef.current) {
           versionRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
           versionRef.current.focus();
-        } else if (newErrors.certificateUrl && certificateUrlRef.current) {
+        } else if (newErrors.certificate_url && certificateUrlRef.current) {
           certificateUrlRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
           certificateUrlRef.current.focus();
-        } else if (newErrors.repositoryUrl && repositoryUrlRef.current) {
+        } else if (newErrors.repository_url && repositoryUrlRef.current) {
           repositoryUrlRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
           repositoryUrlRef.current.focus();
-        } else if (newErrors.documentationUrl && documentationUrlRef.current) {
+        } else if (newErrors.documentation_url && documentationUrlRef.current) {
           documentationUrlRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
           documentationUrlRef.current.focus();
         }
@@ -224,27 +222,27 @@ export function RegisterAgentModal({
       // Send snake_case to match backend JSON tags
       const agentData: any = {
         name: formData.name,
-        displayName: formData.displayName,
+        display_name: formData.display_name,
         description: formData.description,
-        agentType: formData.agentType,
+        agent_type: formData.agent_type,
         version: formData.version,
       };
 
       // Add optional fields only if they have values
-      if (formData.certificateUrl) {
-        agentData.certificateUrl = formData.certificateUrl;
+      if (formData.certificate_url) {
+        agentData.certificate_url = formData.certificate_url;
       }
-      if (formData.repositoryUrl) {
-        agentData.repositoryUrl = formData.repositoryUrl;
+      if (formData.repository_url) {
+        agentData.repository_url = formData.repository_url;
       }
-      if (formData.documentationUrl) {
-        agentData.documentationUrl = formData.documentationUrl;
+      if (formData.documentation_url) {
+        agentData.documentation_url = formData.documentation_url;
       }
-      if (formData.talksTo.length > 0) {
-        agentData.talksTo = formData.talksTo;
+      if (formData.talks_to.length > 0) {
+        agentData.talks_to = formData.talks_to;
       }
       agentData.capabilities = formData.capabilities;
-
+      
       const result =
         editMode && initialData?.id
           ? await api.updateAgent(initialData.id, agentData)
@@ -255,7 +253,7 @@ export function RegisterAgentModal({
 
       if (editMode) {
         toast.success("Agent updated successfully", {
-          description: `${result.displayName || result.name} has been updated.`,
+          description: `${result.display_name || result.name} has been updated.`,
         });
         setTimeout(() => {
           onSuccess?.(result);
@@ -264,7 +262,7 @@ export function RegisterAgentModal({
         }, 1200);
       } else {
         toast.success("Agent created successfully", {
-          description: `${result.displayName || result.name} is ready to integrate.`,
+          description: `${result.display_name || result.name} is ready to integrate.`,
         });
       }
     } catch (err) {
@@ -391,7 +389,7 @@ export function RegisterAgentModal({
     if (success) return false;
 
     // Check if any field has been filled out
-    return JSON.stringify(formData) !== JSON.stringify(initialFormData);
+   return JSON.stringify(formData) !== JSON.stringify(initialFormData);
   };
 
   // Handle click on overlay (outside modal)
@@ -411,16 +409,6 @@ export function RegisterAgentModal({
     }
   };
 
-  const mergedCapabilities = useMemo(() => {
-    return Array.from(
-      new Set([
-        ...(CAPABILITY_OPTIONS || []),
-        ...((initialFormData?.capabilities as string[]) || []),
-        ...(formData.capabilities || []),
-      ])
-    );
-  }, [initialFormData?.capabilities, formData.capabilities]);
-
   const toggleCapability = (capability: string) => {
     setFormData((prev) => ({
       ...prev,
@@ -432,10 +420,10 @@ export function RegisterAgentModal({
 
   const addMcpServer = () => {
     const trimmed = newMcpServer.trim();
-    if (trimmed && !formData.talksTo.includes(trimmed)) {
+    if (trimmed && !formData.talks_to.includes(trimmed)) {
       setFormData((prev) => ({
         ...prev,
-        talksTo: [...prev.talksTo, trimmed],
+        talks_to: [...prev.talks_to, trimmed],
       }));
       setNewMcpServer("");
     }
@@ -444,7 +432,7 @@ export function RegisterAgentModal({
   const removeMcpServer = (server: string) => {
     setFormData((prev) => ({
       ...prev,
-      talksTo: prev.talksTo.filter((s) => s !== server),
+      talks_to: prev.talks_to.filter((s) => s !== server),
     }));
   };
 
@@ -472,17 +460,7 @@ export function RegisterAgentModal({
         </div>
 
         {/* Body */}
-        <form onSubmit={handleSubmit} className="relative min-h-[400px] p-6 space-y-6">
-          <LoadingOverlay
-            show={loading || (editMode && success)}
-            label={
-              loading
-                ? editMode
-                  ? "Updating agent..."
-                  : "Registering agent..."
-                : "Processing..."
-            }
-          />
+        <form onSubmit={handleSubmit} className="p-6 space-y-6">
           {/* Success Message */}
           {success && !editMode && createdAgent && (
             <div className="space-y-4">
@@ -832,17 +810,17 @@ export function RegisterAgentModal({
                     placeholder="e.g., claude-assistant"
                     className={`w-full px-3 py-2 border rounded-lg focus:outline-none text-gray-900 dark:text-gray-100 ${
                       // Styling for normal/active state
-                      loading || success || editMode
-                        ? "bg-gray-200 dark:bg-gray-700 cursor-not-allowed border-gray-300 dark:border-gray-600 focus:ring-0"
+                      loading || success || editMode 
+                        ? "bg-gray-200 dark:bg-gray-700 cursor-not-allowed border-gray-300 dark:border-gray-600 focus:ring-0" 
                         : "bg-gray-50 dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 border-gray-200 dark:border-gray-700"
-                      } ${
+                    } ${
                       // Styling for error state (overrides normal/active styling if present)
                       errors.name
                         ? "border-red-500"
                         : ""
-                      }`}
+                    }`}
                     disabled={loading || success || editMode}
-                  />
+                />
                   {errors.name && (
                     <p className="mt-1 text-xs text-red-500">{errors.name}</p>
                   )}
@@ -856,20 +834,21 @@ export function RegisterAgentModal({
                   <input
                     ref={displayNameRef}
                     type="text"
-                    value={formData.displayName}
+                    value={formData.display_name}
                     onChange={(e) =>
-                      setFormData({ ...formData, displayName: e.target.value })
+                      setFormData({ ...formData, display_name: e.target.value })
                     }
                     placeholder="e.g., Claude AI Assistant"
-                    className={`w-full px-3 py-2 bg-gray-50 dark:bg-gray-800 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-gray-100 ${errors.displayName
-                      ? "border-red-500"
-                      : "border-gray-200 dark:border-gray-700"
-                      }`}
+                    className={`w-full px-3 py-2 bg-gray-50 dark:bg-gray-800 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-gray-100 ${
+                      errors.display_name
+                        ? "border-red-500"
+                        : "border-gray-200 dark:border-gray-700"
+                    }`}
                     disabled={loading || success}
                   />
-                  {errors.displayName && (
+                  {errors.display_name && (
                     <p className="mt-1 text-xs text-red-500">
-                      {errors.displayName}
+                      {errors.display_name}
                     </p>
                   )}
                 </div>
@@ -899,11 +878,11 @@ export function RegisterAgentModal({
                       Agent Type <span className="text-red-500">*</span>
                     </label>
                     <select
-                      value={formData.agentType}
+                      value={formData.agent_type}
                       onChange={(e) =>
                         setFormData({
                           ...formData,
-                          agentType: e.target.value as
+                          agent_type: e.target.value as
                             | "ai_agent"
                             | "mcp_server",
                         })
@@ -928,10 +907,11 @@ export function RegisterAgentModal({
                         setFormData({ ...formData, version: e.target.value })
                       }
                       placeholder="1.0.0"
-                      className={`w-full px-3 py-2 bg-gray-50 dark:bg-gray-800 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-gray-100 ${errors.version
-                        ? "border-red-500"
-                        : "border-gray-200 dark:border-gray-700"
-                        }`}
+                      className={`w-full px-3 py-2 bg-gray-50 dark:bg-gray-800 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-gray-100 ${
+                        errors.version
+                          ? "border-red-500"
+                          : "border-gray-200 dark:border-gray-700"
+                      }`}
                       disabled={loading || success}
                     />
                     {errors.version && (
@@ -957,23 +937,24 @@ export function RegisterAgentModal({
                   <input
                     ref={certificateUrlRef}
                     type="url"
-                    value={formData.certificateUrl}
+                    value={formData.certificate_url}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
-                        certificateUrl: e.target.value,
+                        certificate_url: e.target.value,
                       })
                     }
                     placeholder="https://example.com/certs/agent-cert.pem"
-                    className={`w-full px-3 py-2 bg-gray-50 dark:bg-gray-800 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-gray-100 ${errors.certificateUrl
-                      ? "border-red-500"
-                      : "border-gray-200 dark:border-gray-700"
-                      }`}
+                    className={`w-full px-3 py-2 bg-gray-50 dark:bg-gray-800 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-gray-100 ${
+                      errors.certificate_url
+                        ? "border-red-500"
+                        : "border-gray-200 dark:border-gray-700"
+                    }`}
                     disabled={loading || success}
                   />
-                  {errors.certificateUrl && (
+                  {errors.certificate_url && (
                     <p className="mt-1 text-xs text-red-500">
-                      {errors.certificateUrl}
+                      {errors.certificate_url}
                     </p>
                   )}
                 </div>
@@ -986,23 +967,24 @@ export function RegisterAgentModal({
                   <input
                     ref={repositoryUrlRef}
                     type="url"
-                    value={formData.repositoryUrl}
+                    value={formData.repository_url}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
-                        repositoryUrl: e.target.value,
+                        repository_url: e.target.value,
                       })
                     }
                     placeholder="https://github.com/yourusername/your-agent"
-                    className={`w-full px-3 py-2 bg-gray-50 dark:bg-gray-800 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-gray-100 ${errors.repositoryUrl
-                      ? "border-red-500"
-                      : "border-gray-200 dark:border-gray-700"
-                      }`}
+                    className={`w-full px-3 py-2 bg-gray-50 dark:bg-gray-800 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-gray-100 ${
+                      errors.repository_url
+                        ? "border-red-500"
+                        : "border-gray-200 dark:border-gray-700"
+                    }`}
                     disabled={loading || success}
                   />
-                  {errors.repositoryUrl && (
+                  {errors.repository_url && (
                     <p className="mt-1 text-xs text-red-500">
-                      {errors.repositoryUrl}
+                      {errors.repository_url}
                     </p>
                   )}
                 </div>
@@ -1015,23 +997,24 @@ export function RegisterAgentModal({
                   <input
                     ref={documentationUrlRef}
                     type="url"
-                    value={formData.documentationUrl}
+                    value={formData.documentation_url}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
-                        documentationUrl: e.target.value,
+                        documentation_url: e.target.value,
                       })
                     }
                     placeholder="https://docs.example.com/agents/your-agent"
-                    className={`w-full px-3 py-2 bg-gray-50 dark:bg-gray-800 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-gray-100 ${errors.documentationUrl
-                      ? "border-red-500"
-                      : "border-gray-200 dark:border-gray-700"
-                      }`}
+                    className={`w-full px-3 py-2 bg-gray-50 dark:bg-gray-800 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 dark:text-gray-100 ${
+                      errors.documentation_url
+                        ? "border-red-500"
+                        : "border-gray-200 dark:border-gray-700"
+                    }`}
                     disabled={loading || success}
                   />
-                  {errors.documentationUrl && (
+                  {errors.documentation_url && (
                     <p className="mt-1 text-xs text-red-500">
-                      {errors.documentationUrl}
+                      {errors.documentation_url}
                     </p>
                   )}
                 </div>
@@ -1047,7 +1030,7 @@ export function RegisterAgentModal({
                   actions the agent can perform.
                 </p>
                 <div className="grid grid-cols-2 gap-2">
-                  {mergedCapabilities.map((capability) => (
+                  {CAPABILITY_OPTIONS.map((capability) => (
                     <label
                       key={capability}
                       className="flex items-center gap-2 p-2 rounded hover:bg-gray-50 dark:hover:bg-gray-800"
@@ -1104,9 +1087,9 @@ export function RegisterAgentModal({
                 </div>
 
                 {/* MCP Servers List */}
-                {formData.talksTo.length > 0 && (
+                {formData.talks_to.length > 0 && (
                   <div className="space-y-2">
-                    {formData.talksTo.map((server) => (
+                    {formData.talks_to.map((server) => (
                       <div
                         key={server}
                         className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded"
@@ -1156,7 +1139,7 @@ export function RegisterAgentModal({
                 <button
                   type="submit"
                   disabled={loading || success || JSON.stringify(formData) === JSON.stringify(initialFormData)}
-                  className=
+                  className=                
                   "px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-50 flex items-center gap-2"
                 >
                   {loading && <Loader2 className="h-4 w-4 animate-spin" />}
