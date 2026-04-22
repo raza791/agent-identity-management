@@ -52,13 +52,13 @@ type CreateAgentRequest struct {
 	Name             string           `json:"name"`
 	DisplayName      string           `json:"displayName"`
 	Description      string           `json:"description"`
-	AgentType        domain.AgentType `json:"agentType"`
+	AgentType        domain.AgentType `json:"agent_type"`
 	Version          string           `json:"version"`
-	PublicKey        string           `json:"publicKey,omitempty"` // ✅ OPTIONAL: SDK can provide its own public key
-	CertificateURL   string           `json:"certificateUrl"`
-	RepositoryURL    string           `json:"repositoryUrl"`
-	DocumentationURL string           `json:"documentationUrl"`
-	TalksTo          []string         `json:"talksTo,omitempty"`      // MCP servers this agent communicates with
+	PublicKey        string           `json:"public_key,omitempty"` // ✅ OPTIONAL: SDK can provide its own public key
+	CertificateURL   string           `json:"certificate_url"`
+	RepositoryURL    string           `json:"repository_url"`
+	DocumentationURL string           `json:"documentation_url"`
+	TalksTo          []string         `json:"talks_to,omitempty"`     // MCP servers this agent communicates with
 	Capabilities     []string         `json:"capabilities,omitempty"` // Agent capabilities
 }
 
@@ -66,6 +66,7 @@ type CreateAgentRequest struct {
 func (s *AgentService) CreateAgent(ctx context.Context, req *CreateAgentRequest, orgID, userID uuid.UUID) (*domain.Agent, error) {
 	// Validate inputs
 	if req.Name == "" || req.DisplayName == "" {
+
 		return nil, fmt.Errorf("name and display_name are required")
 	}
 
@@ -107,10 +108,6 @@ func (s *AgentService) CreateAgent(ctx context.Context, req *CreateAgentRequest,
 	}
 
 	// Create agent with keys (SDK-provided or auto-generated)
-	// ✅ AUTO-VERIFIED: Agents created via authenticated channels (SDK/API/Dashboard)
-	// are automatically verified since the creator is already authenticated.
-	// This removes friction from the development workflow while maintaining security.
-	// Admins can still suspend/revoke agents if needed.
 	agent := &domain.Agent{
 		OrganizationID:   orgID,
 		Name:             req.Name,
@@ -125,7 +122,7 @@ func (s *AgentService) CreateAgent(ctx context.Context, req *CreateAgentRequest,
 		DocumentationURL: req.DocumentationURL,
 		TalksTo:          req.TalksTo,      // MCP servers this agent communicates with
 		Capabilities:     req.Capabilities, // ✅ Store detected capabilities from SDK
-		Status:           domain.AgentStatusVerified, // ✅ Auto-verified for authenticated users
+		Status:           domain.AgentStatusPending,
 		CreatedBy:        userID,
 	}
 
@@ -678,27 +675,6 @@ func (s *AgentService) VerifyAction(
 		} else {
 			fmt.Printf("📝 VIOLATION RECORDED: Agent %s attempted %s (blocked: %v)\n",
 				agent.Name, actionType, shouldBlock)
-		}
-
-		// ✅ APPLY TRUST SCORE IMPACT directly from violation
-		// The trust_score_impact is a percentage to subtract (e.g., -10 means subtract 10%)
-		// This provides immediate, cumulative impact from violations
-		impactPercent := float64(violation.TrustScoreImpact) / 100.0 // Convert -10 to -0.10
-		newScore := agent.TrustScore + impactPercent                 // Subtract (impact is negative)
-
-		// Ensure score stays within bounds [0, 1]
-		if newScore < 0 {
-			newScore = 0
-		} else if newScore > 1 {
-			newScore = 1
-		}
-
-		// Update agent's trust score in database
-		if err := s.agentRepo.UpdateTrustScore(agentID, newScore); err != nil {
-			fmt.Printf("⚠️  Warning: failed to update agent trust score: %v\n", err)
-		} else {
-			fmt.Printf("✅ Trust score updated after violation: %.2f%% → %.2f%% (impact: %d%%) for agent %s\n",
-				agent.TrustScore*100, newScore*100, violation.TrustScoreImpact, agent.Name)
 		}
 
 		// Return enforcement decision from policy

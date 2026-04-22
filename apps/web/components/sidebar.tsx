@@ -339,8 +339,7 @@ export function Sidebar() {
       let verificationInterval: NodeJS.Timeout | undefined;
       if (user?.role === "admin") {
         fetchVerificationCount();
-        // Refresh verification count every 1 minute (60 seconds)
-        verificationInterval = setInterval(fetchVerificationCount, 60000);
+        verificationInterval = setInterval(fetchVerificationCount, 2000);
       }
 
       // Listen for real-time events
@@ -462,14 +461,13 @@ export function Sidebar() {
   );
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full"> 
+    <>
       {isLoading ? (
         <SidebarSkeleton />
       ) : (
         <>
           {/* Logo */}
-          <div className="relative flex items-center justify-between px-4 py-4 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
-           
+          <div className="relative flex items-center justify-between px-4 py-4 border-b border-gray-200 dark:border-gray-700">
             <Link href="/dashboard" className="flex items-center gap-3">
               <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
                 <Shield className="h-5 w-5 text-white" />
@@ -505,8 +503,7 @@ export function Sidebar() {
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 px-3 py-4 space-y-6 overflow-y-auto min-h-0">
-            {/* ^ ADDED min-h-0 */}
+          <nav className="flex-1 px-3 py-4 space-y-6 overflow-y-auto">
             {navigation.map((section, idx) => (
               <div key={idx} className="space-y-1">
                 {section.title && !collapsed && (
@@ -524,9 +521,10 @@ export function Sidebar() {
                         onClick={() => setMobileOpen(false)}
                         className={`
                           flex items-center gap-3 px-3 py-2 rounded-lg transition-all
-                          ${active
-                            ? "bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400"
-                            : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+                          ${
+                            active
+                              ? "bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400"
+                              : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
                           }
                           ${collapsed ? "justify-center" : ""}
                         `}
@@ -556,7 +554,7 @@ export function Sidebar() {
           </nav>
         </>
       )}
-    </div>
+    </>
   );
 
   return (
@@ -593,11 +591,9 @@ export function Sidebar() {
         className={`
           lg:hidden fixed top-0 left-0 bottom-0 z-40 w-64 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700
           transform transition-transform duration-300 ease-in-out
-          flex flex-col
           ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
         `}
       >
-        {/* ^ ADDED flex flex-col */}
         <SidebarContent />
       </aside>
     </>
