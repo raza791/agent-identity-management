@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Bot,
@@ -12,6 +12,7 @@ import {
   Trash2,
   CheckCircle,
   Loader2,
+  Download,
   KeyRound,
   Tag,
   Ban,
@@ -32,6 +33,7 @@ import { AutoDetectButton } from "@/components/agents/auto-detect-button";
 import { MCPServerSelector } from "@/components/agents/mcp-server-selector";
 import { MCPServerList } from "@/components/agents/mcp-server-list";
 import { AgentCapabilities } from "@/components/agents/agent-capabilities";
+import { downloadSDK } from "@/lib/agent-sdk";
 import { api, Agent } from "@/lib/api";
 import { RegisterAgentModal } from "@/components/modals/register-agent-modal";
 import { ViolationsTab } from "@/components/agent/violations-tab";
@@ -59,11 +61,11 @@ interface MCPServer {
   command?: string;
   args?: string[];
   status?: string;
-  verificationStatus?: string;
+  verification_status?: string;
   isActive?: boolean;
   trustScore?: number;
-  lastVerifiedAt?: string;
-  createdAt: string;
+  last_verified_at?: string;
+  created_at: string;
   capabilities?: string[];
 }
 
@@ -73,11 +75,7 @@ export default function AgentDetailsPage({
   params: Promise<{ id: string }>;
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [agentId, setAgentId] = useState<string | null>(null);
-
-  // URL-based tab persistence
-  const [activeTab, setActiveTab] = useState(searchParams.get('tab') || 'connections');
   const [agent, setAgent] = useState<Agent | null>(null);
   const [allAgents, setAllAgents] = useState<Agent[]>([]);
   const [allMCPServers, setAllMCPServers] = useState<MCPServer[]>([]);
@@ -93,6 +91,7 @@ export default function AgentDetailsPage({
   const [reactivating, setReactivating] = useState(false);
   const [rotatingCreds, setRotatingCreds] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [downloadingSDK, setDownloadingSDK] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showSuspendConfirm, setShowSuspendConfirm] = useState(false);
   const [showRotateCredsConfirm, setShowRotateCredsConfirm] = useState(false);
@@ -123,7 +122,7 @@ export default function AgentDetailsPage({
 
         // Fetch all MCP servers (for graph visualization)
         const mcpServersResponse = await api.listMCPServers(100, 0);
-        setAllMCPServers(mcpServersResponse.mcpServers || []);
+        setAllMCPServers(mcpServersResponse.mcp_servers || []);
 
         // Fetch verification events (for trust score chart)
         try {
@@ -145,17 +144,17 @@ export default function AgentDetailsPage({
         // This gets the actual MCP servers the agent is connected to from agent_mcp_connections table
         try {
           const agentMCPsResponse = await api.getAgentMCPServers(agentId!);
-          if (agentMCPsResponse.mcpServers && agentMCPsResponse.mcpServers.length > 0) {
+          if (agentMCPsResponse.mcp_servers && agentMCPsResponse.mcp_servers.length > 0) {
             // Merge these servers into allMCPServers (they may not be in the org-wide list yet)
-            const mcpServerIds = agentMCPsResponse.mcpServers.map(s => s.id);
+            const mcpServerIds = agentMCPsResponse.mcp_servers.map(s => s.id);
             setAllMCPServers(prev => {
               const existingIds = new Set(prev.map(s => s.id));
               // Convert ConnectedMCPServer to MCPServer format
-              const newServers = agentMCPsResponse.mcpServers!
+              const newServers = agentMCPsResponse.mcp_servers!
                 .filter(s => !existingIds.has(s.id))
                 .map(s => ({
                   ...s,
-                  created_at: s.createdAt || new Date().toISOString(), // Add created_at if missing
+                  created_at: s.created_at || new Date().toISOString(), // Add created_at if missing
                 } as MCPServer));
               return [...prev, ...newServers];
             });
@@ -163,7 +162,7 @@ export default function AgentDetailsPage({
             // Update agent's talks_to to include these server IDs
             // This fixes the data consistency issue where talks_to is out of sync
             if (agentData) {
-              agentData.talksTo = mcpServerIds;
+              agentData.talks_to = mcpServerIds;
               setAgent({ ...agentData });
             }
           }
@@ -195,14 +194,6 @@ export default function AgentDetailsPage({
 
   const handleRefresh = () => {
     setRefreshKey((prev) => prev + 1);
-  };
-
-  // Handle tab change with URL update
-  const handleTabChange = (tab: string) => {
-    setActiveTab(tab);
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('tab', tab);
-    router.push(`?${params.toString()}`, { scroll: false });
   };
 
   const canEdit = ["admin", "manager", "member"].includes(userRole);
@@ -269,13 +260,29 @@ export default function AgentDetailsPage({
     setRotatingCreds(true);
     try {
       const result = await api.rotateAgentCredentials(agentId);
-      alert(`Credentials rotated successfully!\n\nNew API Key:\n${result.apiKey}\n\nPlease save this key - you won't be able to see it again.`);
+      alert(`Credentials rotated successfully!\n\nNew API Key:\n${result.api_key}\n\nPlease save this key - you won't be able to see it again.`);
       handleRefresh();
     } catch (e: any) {
       alert(e?.message || "Credential rotation failed");
     } finally {
       setRotatingCreds(false);
       setShowRotateCredsConfirm(false);
+    }
+  };
+
+  // Handle SDK download
+  const handleDownloadSDK = async () => {
+    if (!agentId || !agent) return;
+    
+    setDownloadingSDK(true);
+    try {
+      console.log("Starting SDK download for agent:", agentId, agent.name);
+      await downloadSDK(agentId, agent.name, 'python');
+    } catch (error) {
+      console.error('Failed to download SDK:', error);
+      alert('Failed to download SDK. Please try again.');
+    } finally {
+      setDownloadingSDK(false);
     }
   };
 
@@ -300,20 +307,20 @@ export default function AgentDetailsPage({
 
   // Get connected MCP server names and details
   const connectedMCPServers = useMemo(() => {
-    if (!agent?.talksTo || allMCPServers.length === 0) return [];
+    if (!agent?.talks_to || allMCPServers.length === 0) return [];
 
     // Filter MCP servers that this agent talks to
     return allMCPServers
-      .filter((server) => agent.talksTo?.includes(server.id))
+      .filter((server) => agent.talks_to?.includes(server.id))
       .map((server) => server.name);
-  }, [agent?.talksTo, allMCPServers]);
+  }, [agent?.talks_to, allMCPServers]);
 
   // Get connected MCP server details with capabilities
   const connectedMCPServerDetails = useMemo(() => {
-    if (!agent?.talksTo || allMCPServers.length === 0) return [];
+    if (!agent?.talks_to || allMCPServers.length === 0) return [];
 
-    return allMCPServers.filter((server) => agent.talksTo?.includes(server.id));
-  }, [agent?.talksTo, allMCPServers]);
+    return allMCPServers.filter((server) => agent.talks_to?.includes(server.id));
+  }, [agent?.talks_to, allMCPServers]);
 
   // Loading state
   if (isLoading) {
@@ -435,7 +442,7 @@ export default function AgentDetailsPage({
               </div>
               <p className="text-muted-foreground mb-2">{agent.description}</p>
               <div className="flex items-center gap-2 flex-wrap">
-                <Badge variant="outline">{agent.agentType}</Badge>
+                <Badge variant="outline">{agent.agent_type}</Badge>
                 {isActive ? (
                   <Badge className="bg-green-500/10 text-green-600">
                     Active
@@ -444,9 +451,9 @@ export default function AgentDetailsPage({
                   <Badge variant="secondary">Inactive</Badge>
                 )}
                 <Badge
-                  className={getTrustColor((agent.trustScore ?? 0) * 100)}
+                  className={getTrustColor((agent.trust_score ?? 0) * 100)}
                 >
-                  Trust: {((agent.trustScore ?? 0) * 100).toFixed(1)}%
+                  Trust: {((agent.trust_score ?? 0) * 100).toFixed(1)}%
                 </Badge>
               </div>
             </div>
@@ -461,10 +468,31 @@ export default function AgentDetailsPage({
             />
             <MCPServerSelector
               agentId={agent.id}
-              currentMCPServers={agent.talksTo ?? []}
+              currentMCPServers={agent.talks_to ?? []}
               onSelectionComplete={handleRefresh}
               variant="outline"
             />
+            <Button
+              variant="outline"
+              onClick={handleDownloadSDK}
+              disabled={downloadingSDK}
+            >
+              {downloadingSDK ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-1 animate-spin" /> Downloading...
+                </>
+              ) : (
+                <>
+                  <Download className="h-4 w-4 mr-1" /> Download SDK
+                </>
+              )}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => router.push(`/dashboard/sdk-tokens`)}
+            >
+              <KeyRound className="h-4 w-4 mr-1" /> Get Credentials
+            </Button>
             {canEdit && (
               <Button variant="outline" onClick={() => setShowEditModal(true)}>
                 <Edit className="h-4 w-4 mr-1" /> Edit
@@ -597,14 +625,14 @@ export default function AgentDetailsPage({
           </CardHeader>
           <CardContent>
             <div
-              className={`text-2xl font-bold ${getTrustColor((agent.trustScore ?? 0) * 100).split(" ")[0]}`}
+              className={`text-2xl font-bold ${getTrustColor((agent.trust_score ?? 0) * 100).split(" ")[0]}`}
             >
-              {((agent.trustScore ?? 0) * 100).toFixed(1)}%
+              {((agent.trust_score ?? 0) * 100).toFixed(1)}%
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {(agent.trustScore ?? 0) * 100 >= 80
+              {(agent.trust_score ?? 0) * 100 >= 80
                 ? "High trust"
-                : (agent.trustScore ?? 0) * 100 >= 60
+                : (agent.trust_score ?? 0) * 100 >= 60
                   ? "Medium trust"
                   : "Low trust"}
             </p>
@@ -633,7 +661,7 @@ export default function AgentDetailsPage({
       </div>
 
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
+      <Tabs defaultValue="connections" className="space-y-4">
         <TabsList>
           <TabsTrigger value="connections">
             <ExternalLink className="h-4 w-4 mr-2" />
@@ -852,7 +880,7 @@ export default function AgentDetailsPage({
                   <span className="text-sm font-medium text-muted-foreground">
                     Type:
                   </span>
-                  <span className="col-span-2 text-sm">{agent.agentType}</span>
+                  <span className="col-span-2 text-sm">{agent.agent_type}</span>
                 </div>
                 <Separator />
                 <div className="grid grid-cols-3 items-center gap-4">
@@ -909,9 +937,9 @@ export default function AgentDetailsPage({
                   </span>
                   <span className="col-span-2 text-sm">
                     <Badge
-                      className={getTrustColor((agent.trustScore ?? 0) * 100)}
+                      className={getTrustColor((agent.trust_score ?? 0) * 100)}
                     >
-                      {((agent.trustScore ?? 0) * 100).toFixed(1)}%
+                      {((agent.trust_score ?? 0) * 100).toFixed(1)}%
                     </Badge>
                   </span>
                 </div>
@@ -921,7 +949,7 @@ export default function AgentDetailsPage({
                     Created:
                   </span>
                   <span className="col-span-2 text-sm">
-                    {new Date(agent.createdAt).toLocaleString()}
+                    {new Date(agent.created_at).toLocaleString()}
                   </span>
                 </div>
                 <Separator />
@@ -930,7 +958,7 @@ export default function AgentDetailsPage({
                     Last Updated:
                   </span>
                   <span className="col-span-2 text-sm">
-                    {new Date(agent.updatedAt).toLocaleString()}
+                    {new Date(agent.updated_at).toLocaleString()}
                   </span>
                 </div>
                 <Separator />
@@ -939,7 +967,7 @@ export default function AgentDetailsPage({
                     Organization ID:
                   </span>
                   <span className="col-span-2 text-sm font-mono">
-                    {agent.organizationId}
+                    {agent.organization_id}
                   </span>
                 </div>
               </div>

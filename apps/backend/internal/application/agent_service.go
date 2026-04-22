@@ -903,21 +903,75 @@ func (s *AgentService) LogActionResult(
 // ⚠️ INTERNAL USE ONLY - Never expose through public API
 // This method decrypts the private key for embedding in SDKs
 func (s *AgentService) GetAgentCredentials(ctx context.Context, agentID uuid.UUID) (publicKey, privateKey string, err error) {
+	fmt.Printf("🔐 [GetAgentCredentials] Starting credential retrieval for AgentID: %s\n", agentID.String())
+	
 	agent, err := s.agentRepo.GetByID(agentID)
 	if err != nil {
+		fmt.Printf("❌ [GetAgentCredentials] Agent not found: AgentID=%s, Error=%v\n", agentID.String(), err)
 		return "", "", fmt.Errorf("agent not found: %w", err)
 	}
 
-	if agent.PublicKey == nil || agent.EncryptedPrivateKey == nil {
-		return "", "", fmt.Errorf("agent keys not generated")
+	fmt.Printf("✅ [GetAgentCredentials] Agent found: ID=%s, Name=%s, Status=%s\n", 
+		agent.ID.String(), agent.DisplayName, agent.Status)
+
+	// Check if keys exist
+	if agent.PublicKey == nil {
+		fmt.Printf("❌ [GetAgentCredentials] PublicKey is nil for AgentID=%s\n", agentID.String())
+		return "", "", fmt.Errorf("agent keys not generated: public key is nil")
+	}
+	if agent.EncryptedPrivateKey == nil {
+		fmt.Printf("❌ [GetAgentCredentials] EncryptedPrivateKey is nil for AgentID=%s\n", agentID.String())
+		return "", "", fmt.Errorf("agent keys not generated: encrypted private key is nil")
 	}
 
+	fmt.Printf("🔍 [GetAgentCredentials] Key validation passed:\n")
+	fmt.Printf("   - PublicKey exists: length=%d, prefix=%s\n", 
+		len(*agent.PublicKey), 
+		func() string {
+			if len(*agent.PublicKey) > 20 {
+				return (*agent.PublicKey)[:20] + "..."
+			}
+			return *agent.PublicKey
+		}())
+	fmt.Printf("   - EncryptedPrivateKey exists: length=%d, prefix=%s\n", 
+		len(*agent.EncryptedPrivateKey),
+		func() string {
+			if len(*agent.EncryptedPrivateKey) > 30 {
+				return (*agent.EncryptedPrivateKey)[:30] + "..."
+			}
+			return *agent.EncryptedPrivateKey
+		}())
+
+	// Check if keyVault is initialized
+	if s.keyVault == nil {
+		fmt.Printf("❌ [GetAgentCredentials] KeyVault is nil - cannot decrypt private key\n")
+		return "", "", fmt.Errorf("key vault not initialized")
+	}
+
+	fmt.Printf("🔓 [GetAgentCredentials] Attempting to decrypt private key...\n")
+	
 	// Decrypt private key
 	privateKeyBase64, err := s.keyVault.DecryptPrivateKey(*agent.EncryptedPrivateKey)
 	if err != nil {
+		fmt.Printf("❌ [GetAgentCredentials] Decryption failed:\n")
+		fmt.Printf("   - AgentID: %s\n", agentID.String())
+		fmt.Printf("   - EncryptedPrivateKey length: %d\n", len(*agent.EncryptedPrivateKey))
+		fmt.Printf("   - EncryptedPrivateKey prefix: %s\n", 
+			func() string {
+				if len(*agent.EncryptedPrivateKey) > 50 {
+					return (*agent.EncryptedPrivateKey)[:50] + "..."
+				}
+				return *agent.EncryptedPrivateKey
+			}())
+		fmt.Printf("   - Error: %v\n", err)
+		fmt.Printf("   - Error type: %T\n", err)
 		return "", "", fmt.Errorf("failed to decrypt private key: %w", err)
 	}
 
+	fmt.Printf("✅ [GetAgentCredentials] Decryption successful:\n")
+	fmt.Printf("   - Decrypted private key length: %d\n", len(privateKeyBase64))
+	fmt.Printf("   - Public key length: %d\n", len(*agent.PublicKey))
+	
 	return *agent.PublicKey, privateKeyBase64, nil
 }
 

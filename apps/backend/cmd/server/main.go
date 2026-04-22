@@ -28,7 +28,6 @@ import (
 	"github.com/opena2a/identity/backend/internal/infrastructure/auth"
 	"github.com/opena2a/identity/backend/internal/infrastructure/cache"
 	"github.com/opena2a/identity/backend/internal/infrastructure/email"
-	"github.com/opena2a/identity/backend/internal/infrastructure/metrics"
 	"github.com/opena2a/identity/backend/internal/infrastructure/repository"
 	"github.com/opena2a/identity/backend/internal/interfaces/http/handlers"
 	"github.com/opena2a/identity/backend/internal/interfaces/http/middleware"
@@ -137,16 +136,10 @@ func main() {
 		StreamRequestBody: false,
 	})
 
-	// Prometheus metrics endpoint (no auth required)
-	// CRITICAL: Must be registered BEFORE Prometheus middleware to avoid circular recording
-	app.Get("/metrics", metrics.PrometheusHandler())
-
 	// Global middleware
 	app.Use(middleware.RecoveryMiddleware())
 	app.Use(middleware.LoggerMiddleware())
-	app.Use(metrics.PrometheusMiddleware())   // Prometheus metrics collection
 	app.Use(middleware.AnalyticsTracking(db)) // Real-time API call tracking
-	 app.Use(middleware.RequestLoggerMiddleware())
 
 	// CORS with allowed origins from environment
 	// IMPORTANT: Frontend ALWAYS runs on port 3000, backend on port 8080
@@ -438,7 +431,6 @@ func initServices(db *sql.DB, repos *Repositories, cacheService *cache.RedisCach
 	securityPolicyService := application.NewSecurityPolicyService(
 		repos.SecurityPolicy,
 		repos.Alert,
-		repos.AuditLog,
 	)
 
 	// Create services
@@ -457,14 +449,13 @@ func initServices(db *sql.DB, repos *Repositories, cacheService *cache.RedisCach
 
 	auditService := application.NewAuditService(repos.AuditLog)
 
-	trustCalculator := application.NewTrustCalculatorWithVerification(
+	trustCalculator := application.NewTrustCalculator(
 		repos.TrustScore,
 		repos.APIKey,
 		repos.AuditLog,
 		repos.Capability,
-		repos.Agent,             // For fetching agent data
-		repos.Alert,             // For security alerts scoring
-		repos.VerificationEvent, // For real verification statistics
+		repos.Agent, // For fetching agent data
+		repos.Alert, // For security alerts scoring
 	)
 
 	// ✅ Initialize drift detection service BEFORE verification event service
@@ -499,7 +490,6 @@ func initServices(db *sql.DB, repos *Repositories, cacheService *cache.RedisCach
 	alertService := application.NewAlertService(
 		repos.Alert,
 		repos.Agent,
-		db,
 	)
 
 	complianceService := application.NewComplianceService(
@@ -669,7 +659,6 @@ func initHandlers(services *Services, repos *Repositories, jwtService *auth.JWTS
 			services.Audit,
 			services.Alert,
 			services.Registration, // ✅ Renamed from OAuth to Registration
-			services.Security,     // ✅ For security incidents tracking
 		),
 		Compliance: handlers.NewComplianceHandler(
 			services.Compliance,
@@ -712,7 +701,6 @@ func initHandlers(services *Services, repos *Repositories, jwtService *auth.JWTS
 		Verification: handlers.NewVerificationHandler(
 			services.Agent,
 			services.Audit,
-			services.Alert,
 			services.Trust,
 			services.VerificationEvent,
 		),
@@ -756,7 +744,6 @@ func initHandlers(services *Services, repos *Repositories, jwtService *auth.JWTS
 		),
 		CapabilityRequest: handlers.NewCapabilityRequestHandlers(
 			services.CapabilityRequest,
-			repos.Agent,
 		),
 	}
 }
@@ -932,7 +919,6 @@ func setupRoutes(v1 fiber.Router, h *Handlers, services *Services, jwtService *a
 	// Alerts
 	admin.Get("/alerts", h.Admin.GetAlerts)
 	admin.Get("/alerts/unacknowledged/count", h.Admin.GetUnacknowledgedAlertCount)
-	admin.Post("/alerts/bulk-acknowledge", h.Admin.BulkAcknowledgeAlerts)
 	admin.Post("/alerts/:id/acknowledge", h.Admin.AcknowledgeAlert)
 	admin.Post("/alerts/:id/resolve", h.Admin.ResolveAlert)
 
@@ -952,11 +938,6 @@ func setupRoutes(v1 fiber.Router, h *Handlers, services *Services, jwtService *a
 	admin.Get("/capability-requests/:id", h.CapabilityRequest.GetCapabilityRequest)
 	admin.Post("/capability-requests/:id/approve", h.CapabilityRequest.ApproveCapabilityRequest)
 	admin.Post("/capability-requests/:id/reject", h.CapabilityRequest.RejectCapabilityRequest)
-
-	// Verification Approval Management routes (admin only - for require_approval decorator)
-	admin.Get("/verifications/pending", h.Verification.ListPendingVerifications)
-	admin.Post("/verifications/:id/approve", h.Verification.ApproveVerification)
-	admin.Post("/verifications/:id/deny", h.Verification.DenyVerification)
 
 	// Compliance routes (admin only)
 	// Basic compliance features - Advanced features (SOC 2, HIPAA, GDPR, ISO 27001) reserved for premium
